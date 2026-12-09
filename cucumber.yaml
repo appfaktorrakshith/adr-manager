@@ -1,0 +1,3 @@
+default:
+  format:
+    - json:.gherkin-results/adr-manager/TSK004ER.json
