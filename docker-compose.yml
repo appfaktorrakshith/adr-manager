@@ -1,0 +1,73 @@
+services:
+  billing-app-with-shiva-postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-billing_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-billing_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-billing_db}
+    volumes:
+      - billing-app-with-shiva-pgdata:/var/lib/postgresql/data
+    networks:
+      - billing-app-with-shiva-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-billing_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  billing-app-with-shiva-db:
+    build:
+      context: ./billing-app-with-shiva-db
+    image: appfaktors/billing-app-with-shiva/billing-app-with-shiva-db
+    environment:
+      FLYWAY_URL: ${FLYWAY_URL:-jdbc:postgresql://billing-app-with-shiva-postgres:5432/billing_db}
+      FLYWAY_USER: ${FLYWAY_USER:-billing_user}
+      FLYWAY_PASSWORD: ${FLYWAY_PASSWORD:-billing_pass}
+      FLYWAY_LOCATIONS: ${FLYWAY_LOCATIONS:-filesystem:/flyway/sql/migrations}
+    depends_on:
+      billing-app-with-shiva-postgres:
+        condition: service_healthy
+    networks:
+      - billing-app-with-shiva-net
+
+  billing-app-with-shiva-backend:
+    build:
+      context: ./billing-app-with-shiva-backend
+    image: appfaktors/billing-app-with-shiva/billing-app-with-shiva-backend
+    ports:
+      - "7133:7133"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://billing_user:billing_pass@billing-app-with-shiva-postgres:5432/billing_db}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:6482}
+      JWT_ISSUER: ${JWT_ISSUER:-billing-app}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-billing-app-users}
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-do-not-use-in-prod}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-86400}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      billing-app-with-shiva-postgres:
+        condition: service_healthy
+      billing-app-with-shiva-db:
+        condition: service_completed_successfully
+    networks:
+      - billing-app-with-shiva-net
+
+  billing-app-with-shiva-ui:
+    build:
+      context: ./billing-app-with-shiva-ui
+    image: appfaktors/billing-app-with-shiva/billing-app-with-shiva-ui
+    ports:
+      - "6482:6482"
+    environment:
+      API_PROXY_TARGET: http://billing-app-with-shiva-backend:7133
+    depends_on:
+      - billing-app-with-shiva-backend
+    networks:
+      - billing-app-with-shiva-net
+
+networks:
+  billing-app-with-shiva-net:
+    driver: bridge
+
+volumes:
+  billing-app-with-shiva-pgdata:

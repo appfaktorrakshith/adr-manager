@@ -1,0 +1,8 @@
+{
+  "app_name": "Billing app with shiva",
+  "app_id": "BusinessApplication-6383ae65-f3b9-4361-ad45-5b14cffb63c7",
+  "architecture_id": "Architecture-9dbe1d36-edac-4758-8129-7dd3995ea714",
+  "github_repo": "appfaktorrakshith/adr-manager",
+  "default_branch": "main",
+  "ctx_version": 1
+}

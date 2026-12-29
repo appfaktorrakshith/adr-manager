@@ -127,3 +127,78 @@ If you do not want to use this instance, you can easily set up your own by follo
 This project was started as an undergraduate research project at the Institute of Software Engineering of the University of Stuttgart, Germany.
 It was also submitted to the [ICSE Score Contest 2021](https://conf.researchr.org/home/icse-2021/score-2021).
 Since then, it has been given over to the [ADR organization on GitHub](https://github.com/adr), where it is maintained and extended.
+
+---
+
+## Local Development
+
+This project is organized as a multi-service architecture:
+
+**Services:**
+- `billing-app-with-shiva-ui/` — frontend-app (TypeScript, React) — port 6482
+- `billing-app-with-shiva-backend/` — backend-service (TypeScript, NestJS) — port 7133
+- `billing-app-with-shiva-db/` — database-migrations (SQL, Flyway/PostgreSQL)
+
+**Infrastructure:**
+- billing-app-with-shiva-postgres (PostgreSQL 16) — internal only, not published to host
+
+### Installation
+
+```bash
+# Copy environment file and fill in values
+cp .env.example .env
+
+# Start all services (builds images and runs migrations)
+docker compose up --build
+```
+
+### Configuration
+
+All environment variables are declared in `.env.example`. Copy it to `.env` and update values:
+
+| Variable | Description | Default |
+|---|---|---|
+| `POSTGRES_USER` | PostgreSQL username | `billing_user` |
+| `POSTGRES_PASSWORD` | PostgreSQL password | `billing_pass` |
+| `POSTGRES_DB` | Database name | `billing_db` |
+| `DATABASE_URL` | Backend DB connection string | auto-derived |
+| `FLYWAY_URL` | Flyway JDBC URL | auto-derived |
+| `JWT_SECRET` | JWT signing secret | **change before use** |
+| `JWT_TTL_SECONDS` | Token TTL | `86400` |
+| `CORS_ALLOWED_ORIGINS` | Allowed CORS origins | `http://localhost:6482` |
+| `LOG_LEVEL` | Log verbosity | `info` |
+
+Service URLs after `docker compose up`:
+- Frontend: http://localhost:6482
+- Backend API: http://localhost:7133
+
+### Operations
+
+```bash
+# Start all services
+docker compose up --build
+
+# Stop services
+docker compose down
+
+# View logs
+docker compose logs -f
+
+# View logs for a specific service
+docker compose logs -f billing-app-with-shiva-backend
+
+# Run database migrations only
+docker compose run --rm billing-app-with-shiva-db
+
+# Run all Gherkin test suites
+task test
+
+# Run a single service's suite
+task test:billing-app-with-shiva-ui
+task test:billing-app-with-shiva-backend
+```
+
+### Prerequisites
+
+- Docker & Docker Compose
+- [task](https://taskfile.dev) (for running tests: `brew install go-task` or see taskfile.dev)
