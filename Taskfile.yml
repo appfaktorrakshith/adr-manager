@@ -1,0 +1,83 @@
+version: '3'
+
+vars:
+  RESULTS_DIR: .gherkin-results
+
+tasks:
+  test:
+    desc: Run every service's Gherkin suite, plus the cross-service requirement scenario
+    cmds:
+      - rm -rf {{.RESULTS_DIR}} && mkdir -p {{.RESULTS_DIR}}
+      - task: 'test:billing-app-with-shiva-ui'
+      - task: 'test:billing-app-with-shiva-backend'
+      - task: 'test:billing-app-with-shiva-db'
+      - task: 'test:_requirement'
+
+  test:billing-app-with-shiva-ui:
+    desc: Run billing-app-with-shiva-ui's Gherkin scenarios
+    dir: billing-app-with-shiva-ui
+    env:
+      TS_NODE_PROJECT: tsconfig.cucumber.json
+    cmds:
+      - |
+        mkdir -p ../{{.RESULTS_DIR}}/billing-app-with-shiva-ui
+        status=0
+        for d in tests/gherkin/*/; do
+          [ -d "$d" ] || continue
+          name=$(basename "$d")
+          if npx cucumber-js "$d" --format json > "../{{.RESULTS_DIR}}/billing-app-with-shiva-ui/${name}.json" 2>&1; then
+            echo "✅ billing-app-with-shiva-ui/$name"
+          else
+            echo "❌ billing-app-with-shiva-ui/$name — see {{.RESULTS_DIR}}/billing-app-with-shiva-ui/${name}.json"
+            status=1
+          fi
+        done
+        exit $status
+
+  test:billing-app-with-shiva-backend:
+    desc: Run billing-app-with-shiva-backend's Gherkin scenarios
+    dir: billing-app-with-shiva-backend
+    env:
+      TS_NODE_PROJECT: tsconfig.cucumber.json
+    cmds:
+      - |
+        mkdir -p ../{{.RESULTS_DIR}}/billing-app-with-shiva-backend
+        status=0
+        for d in tests/gherkin/*/; do
+          [ -d "$d" ] || continue
+          name=$(basename "$d")
+          if npx cucumber-js "$d" --format json > "../{{.RESULTS_DIR}}/billing-app-with-shiva-backend/${name}.json" 2>&1; then
+            echo "✅ billing-app-with-shiva-backend/$name"
+          else
+            echo "❌ billing-app-with-shiva-backend/$name — see {{.RESULTS_DIR}}/billing-app-with-shiva-backend/${name}.json"
+            status=1
+          fi
+        done
+        exit $status
+
+  test:billing-app-with-shiva-db:
+    desc: Run billing-app-with-shiva-db's DB step-definition checks
+    dir: billing-app-with-shiva-db
+    cmds:
+      - |
+        status=0
+        for s in tests/gherkin/*/steps/*.steps.sh; do
+          [ -f "$s" ] || continue
+          bash "$s" && echo "✅ $s" || { echo "❌ $s"; status=1; }
+        done
+        exit $status
+
+  test:_requirement:
+    desc: Run the cross-service requirement acceptance scenario, if one has been generated
+    cmds:
+      - |
+        d=tests/gherkin/_requirement
+        mkdir -p {{.RESULTS_DIR}}/_requirement
+        [ -d "$d/steps" ] || { echo "⏭️  no requirement scenario yet"; exit 0; }
+        if ls "$d"/steps/*.steps.ts "$d"/steps/*.steps.js >/dev/null 2>&1; then
+          npx cucumber-js "$d" --format json > {{.RESULTS_DIR}}/_requirement/req.json 2>&1 && echo "✅ _requirement" || echo "❌ _requirement"
+        elif ls "$d"/steps/*.steps.py >/dev/null 2>&1; then
+          python3 -m behave "$d" --format json --outfile {{.RESULTS_DIR}}/_requirement/req.json && echo "✅ _requirement" || echo "❌ _requirement"
+        elif ls "$d"/steps/*.steps.go >/dev/null 2>&1; then
+          godog run --format cucumber "$d" > {{.RESULTS_DIR}}/_requirement/req.json 2>&1 && echo "✅ _requirement" || echo "❌ _requirement"
+        fi
