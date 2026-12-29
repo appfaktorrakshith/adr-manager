@@ -1,0 +1,6 @@
+{
+  "route": "/",
+  "capability": "User Access and Navigation",
+  "flow": "read",
+  "markers": ["app-shell", "staff-nav", "customer-nav", "sign-out-btn"]
+}
